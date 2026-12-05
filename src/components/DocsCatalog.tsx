@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelRecord, ModelTestRecord, ProjectRecord } from "@/lib/types";
 
 type Props = {
@@ -13,11 +13,23 @@ type Props = {
 export function DocsCatalog({ models, tests, project, onOpenModel }: Props) {
   const [query, setQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState(models[0]?.key ?? "");
+  const searchRef = useRef<HTMLInputElement>(null);
   const selected = models.find((model) => model.key === selectedKey) ?? models[0];
   const filtered = useMemo(() => models.filter((model) => (
     `${model.name} ${model.filePath} ${model.description} ${model.group}`.toLowerCase().includes(query.toLowerCase())
   )), [models, query]);
   const selectedTests = tests.filter((test) => test.modelKey === selected?.key);
+
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
 
   return (
     <div className="catalog-page">
@@ -31,7 +43,7 @@ export function DocsCatalog({ models, tests, project, onOpenModel }: Props) {
       <div className="catalog-layout">
         <section className="catalog-table-card">
           <div className="catalog-table-toolbar">
-            <div className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search models and descriptions" aria-label="Search model catalog" /><kbd>⌘ K</kbd></div>
+            <div className="search-field"><span>⌕</span><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search models and descriptions" aria-label="Search model catalog" /><kbd>⌘ K</kbd></div>
             <span className="table-count">{filtered.length} models</span>
           </div>
           <div className="catalog-table">

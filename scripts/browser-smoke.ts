@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const baseUrl = process.env.BASE_URL ?? "http://127.0.0.1:4024";
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--no-sandbox"] });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-const pageErrors: string[] = [];
-page.on("pageerror", (error) => pageErrors.push(error.message));
+async function runSmoke() {
+  const baseUrl = process.env.BASE_URL ?? "http://127.0.0.1:4024";
+  const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--no-sandbox"] });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
 
-async function clickModel(name: string) {
-  await page.getByRole("button", { name: new RegExp(`Select model ${name}`) }).click();
-}
+  async function clickModel(name: string) {
+    await page.getByRole("button", { name: new RegExp(`Select model ${name}`) }).click();
+  }
 
-async function waitForStatus(status: string) {
-  await page.waitForFunction(
-    (expected) => document.querySelector(".run-detail-card .status-chip")?.textContent?.trim() === expected,
-    status,
-    { timeout: 25_000 },
-  );
-}
+  async function waitForStatus(status: string) {
+    await page.waitForFunction(
+      (expected) => document.querySelector(".run-detail-card .status-chip")?.textContent?.trim() === expected,
+      status,
+      { timeout: 25_000 },
+    );
+  }
 
 try {
   const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
@@ -25,6 +26,18 @@ try {
   await page.getByRole("heading", { name: "Model dependency graph" }).waitFor({ timeout: 20_000 });
   assert.equal(await page.locator(".graph-node").count(), 8, "the seeded DAG should show all eight models");
   await clickModel("mart_revenue");
+
+  const nameInput = page.getByRole("textbox", { name: "Model name" });
+  await nameInput.fill("mart_revenue_smoke");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("Model saved").waitFor();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Model dependency graph" }).waitFor();
+  await clickModel("mart_revenue_smoke");
+  assert.equal(await page.getByRole("textbox", { name: "Model name" }).inputValue(), "mart_revenue_smoke", "model rename should persist after reload");
+  await page.getByRole("textbox", { name: "Model name" }).fill("mart_revenue");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("Model saved").waitFor();
 
   const sqlEditor = page.getByRole("textbox", { name: "SQL editor for mart_revenue" });
   const originalSql = await sqlEditor.inputValue();
@@ -57,6 +70,11 @@ try {
 
   await clickModel("fct_orders");
   await page.getByRole("tab", { name: /Tests/ }).click();
+  const addedTest = page.locator(".test-row").filter({ hasText: "not null order_id" });
+  await page.getByRole("button", { name: /Add test/ }).click();
+  await addedTest.waitFor();
+  await addedTest.getByRole("button", { name: "Delete not_null test" }).click();
+  await addedTest.waitFor({ state: "detached" });
   const uniqueTest = page.locator(".test-row").filter({ hasText: "unique order_id" });
   await uniqueTest.getByRole("button", { name: "Disable unique test" }).click();
   await uniqueTest.getByRole("button", { name: "Enable unique test" }).waitFor();
@@ -68,14 +86,14 @@ try {
   await waitForStatus("success");
   assert.ok(await page.locator(".result-table-row").count(), "test command should produce visible test results");
   await page.getByRole("button", { name: /Artifacts/ }).click();
-  await page.getByText("manifest.json").waitFor();
+  await page.locator(".artifact-list button").filter({ hasText: "manifest.json" }).waitFor();
   assert.match(await page.locator(".artifact-preview").innerText(), /"simulation": true/, "manifest artifact should be inspectable");
 
   await page.getByRole("button", { name: "Retry" }).click();
   await waitForStatus("success");
 
-  await page.getByRole("button", { name: "Develop" }).click();
-  await page.getByRole("button", { name: /Run build/ }).click();
+  await page.locator(".sidebar-link").filter({ hasText: "Develop" }).click();
+  await page.getByRole("button", { name: /dbt build/ }).click();
   await page.getByRole("button", { name: "Cancel run" }).waitFor({ timeout: 5_000 });
   await page.getByRole("button", { name: "Cancel run" }).click();
   await page.waitForFunction(
@@ -83,6 +101,12 @@ try {
     undefined,
     { timeout: 10_000 },
   );
+
+  await page.locator(".sidebar-link").filter({ hasText: "Develop" }).click();
+  await page.getByRole("combobox", { name: "Command" }).selectOption("run");
+  await page.getByRole("button", { name: /dbt run/ }).click();
+  await page.getByRole("heading", { name: /Runs/ }).waitFor();
+  await waitForStatus("success");
 
   await page.getByRole("button", { name: "Jobs" }).click();
   const nightly = page.locator(".job-card").filter({ hasText: "Nightly production build" });
@@ -95,9 +119,9 @@ try {
   await waitForStatus("success");
   assert.ok(await page.locator(".run-list-item").count() >= 3, "run history should persist recent runs");
   await page.getByRole("button", { name: /Artifacts/ }).click();
-  await page.getByText("run_results.json").waitFor();
+  await page.locator(".artifact-list button").filter({ hasText: "run_results.json" }).waitFor();
 
-  await page.getByRole("button", { name: "Documentation" }).click();
+  await page.locator(".sidebar-link").filter({ hasText: "Documentation" }).click();
   await page.getByRole("heading", { name: "Documentation" }).waitFor();
   await page.getByRole("button", { name: /mart_revenue/ }).first().click();
   assert.equal(pageErrors.length, 0, `browser runtime errors: ${pageErrors.join("; ")}`);
@@ -105,3 +129,9 @@ try {
 } finally {
   await browser.close();
 }
+}
+
+runSmoke().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

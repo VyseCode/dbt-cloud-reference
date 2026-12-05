@@ -19,13 +19,6 @@ type WorkspaceData = {
   runs: RunRecord[];
 };
 
-const viewLabels: Record<View, string> = {
-  develop: "Develop",
-  jobs: "Jobs",
-  runs: "Run history",
-  docs: "Documentation",
-};
-
 export function Workspace() {
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [models, setModels] = useState<ModelRecord[]>([]);
@@ -45,6 +38,7 @@ export function Workspace() {
   const [modelName, setModelName] = useState("");
   const [modelDescription, setModelDescription] = useState("");
   const [modelSql, setModelSql] = useState("select 1 as example");
+  const [modelColumnsText, setModelColumnsText] = useState("id, integer, Unique row identifier");
   const [modelMaterialization, setModelMaterialization] = useState<"view" | "table" | "incremental">("view");
   const [modelDependencies, setModelDependencies] = useState<string[]>([]);
   const [creatingModel, setCreatingModel] = useState(false);
@@ -78,7 +72,8 @@ export function Workspace() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
   }, [refresh]);
 
   const hasActiveRun = runs.some((run) => run.status === "running" || run.status === "queued");
@@ -92,7 +87,6 @@ export function Workspace() {
   const selectedEnvironment = project?.environments.find((environment) => environment.key === environmentKey);
   const lastRun = runs[0];
   const enabledTests = tests.filter((test) => test.enabled);
-  const seededModels = useMemo(() => models.filter((model) => model.group !== "custom"), [models]);
   const modelsByGroup = useMemo(() => {
     const groups: Array<[string, string]> = [
       ["staging", "Staging"],
@@ -189,7 +183,10 @@ export function Workspace() {
           sqlText: modelSql,
           description: modelDescription,
           dependsOn: modelDependencies,
-          columns: [],
+          columns: modelColumnsText.split("\n").map((line) => {
+            const [name, dataType, ...description] = line.split(",").map((value) => value.trim());
+            return { name, dataType, description: description.join(", ") };
+          }).filter((column) => column.name),
         }),
       });
       await refresh(true);
@@ -199,6 +196,7 @@ export function Workspace() {
       setModelName("");
       setModelDescription("");
       setModelSql("select 1 as example");
+      setModelColumnsText("id, integer, Unique row identifier");
       setModelDependencies([]);
     } catch (reason) {
       setModelFormError(reason instanceof Error ? reason.message : "Could not create this model.");
@@ -252,7 +250,7 @@ export function Workspace() {
         <div className="topbar-actions">
           <button className="topbar-icon" onClick={() => setView("docs")} aria-label="Open documentation">?</button>
           <span className="topbar-divider" />
-          <button className="user-avatar" aria-label="Local demo user">AC</button>
+          <span className="user-avatar" aria-label="Local demo user">AC</span>
         </div>
       </header>
 
@@ -286,7 +284,10 @@ export function Workspace() {
           </div>
           <div className="sidebar-footer">
             <div className="dbt-version"><span className="version-badge">dbt</span><span>Core <strong>{project?.dbtVersion ?? "1.9"}</strong></span><i className="status-dot status-dot--green" /></div>
-            <div className="connection-state"><span className="connection-light" /> Local MongoDB connected</div>
+            <div className="connection-state">
+              <span className={`connection-light${project ? "" : loading ? " connection-light--loading" : " connection-light--error"}`} />
+              {project ? "Local MongoDB connected" : loading ? "Connecting to local MongoDB" : "MongoDB unavailable"}
+            </div>
           </div>
         </aside>
 
@@ -309,7 +310,7 @@ export function Workspace() {
                       <button className="button button--secondary" onClick={() => { setModelFormError(""); setModelDialogOpen(true); }}>＋ New model</button>
                       <label className="command-select"><span>Command</span><select value={command} onChange={(event) => setCommand(event.target.value as RunCommand)}><option value="build">dbt build</option><option value="run">dbt run</option><option value="test">dbt test</option></select></label>
                       <button className="button button--primary run-primary" onClick={() => void triggerRun()} disabled={running || !selectedModel}>
-                        {running ? <><span className="button-spinner" /> Starting…</> : <>▶ Run {command}</>}
+                        {running ? <><span className="button-spinner" /> Starting…</> : <>▶ dbt {command}</>}
                       </button>
                     </div>
                   </div>
@@ -401,6 +402,7 @@ export function Workspace() {
               </select>
               <small className="field-hint">Use Ctrl/Cmd to select more than one. Cycles are rejected.</small>
             </label>
+            <label>Columns<textarea value={modelColumnsText} onChange={(event) => setModelColumnsText(event.target.value)} placeholder="id, integer, Unique row identifier" maxLength={4000} /><small className="field-hint">One column per line: name, data type, description. These columns power docs and tests.</small></label>
             <label>SQL text<textarea className="model-sql-input" value={modelSql} onChange={(event) => setModelSql(event.target.value)} spellCheck={false} maxLength={20000} /></label>
             <div className="local-warning">New custom models are editable and documented, but simulated runs are restricted to the seeded demo models.</div>
             {modelFormError && <div className="form-error" role="alert">{modelFormError}</div>}

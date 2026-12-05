@@ -617,6 +617,16 @@ button:disabled {
   box-shadow: 0 0 0 3px #e6f4eb;
 }
 
+.connection-light--loading {
+  background: #d3a24b;
+  box-shadow: 0 0 0 3px #f8f0df;
+}
+
+.connection-light--error {
+  background: #cf6259;
+  box-shadow: 0 0 0 3px #f8e9e7;
+}
+
 .main-content {
   display: flex;
   min-width: 0;
@@ -1736,16 +1746,40 @@ button:disabled {
   line-height: 1.45;
 }
 
+.columns-heading-row {
+  display: flex;
+  align-items: flex-end;
+  margin-top: 14px;
+  gap: 7px;
+}
+
 .columns-heading {
   display: grid;
-  grid-template-columns: minmax(84px, 0.85fr) 55px minmax(115px, 1.25fr);
-  margin-top: 14px;
+  min-width: 0;
+  flex: 1;
+  grid-template-columns: minmax(76px, 0.85fr) 52px minmax(90px, 1.25fr) 20px;
   padding: 0 0 6px;
   gap: 7px;
   border-bottom: 1px solid #e9edef;
   color: #9aa5a9;
   font-size: 8px;
   font-weight: 650;
+}
+
+.add-column-button {
+  margin-bottom: 5px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: #438565;
+  font-size: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.add-column-button:hover {
+  color: #246c4e;
+  text-decoration: underline;
 }
 
 .docs-columns {
@@ -1757,17 +1791,22 @@ button:disabled {
   display: grid;
   min-height: 34px;
   align-items: center;
-  grid-template-columns: minmax(84px, 0.85fr) 55px minmax(115px, 1.25fr);
+  grid-template-columns: minmax(76px, 0.85fr) 52px minmax(90px, 1.25fr) 20px;
   padding: 3px 0;
   gap: 7px;
   border-bottom: 1px solid #f0f2f3;
 }
 
-.docs-column-row code {
+.docs-column-row .docs-column-name {
   overflow: hidden;
   color: #3f695f;
   font-size: 8px;
   text-overflow: ellipsis;
+}
+
+.docs-column-row .docs-column-type {
+  color: #96a1a5;
+  font-size: 8px;
 }
 
 .data-type {
@@ -1784,6 +1823,21 @@ button:disabled {
   background: transparent;
   color: #66777e;
   font-size: 8px;
+}
+
+.remove-column-button {
+  min-width: 19px;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border-color: transparent;
+  color: #a3adb1;
+}
+
+.remove-column-button:hover {
+  border-color: #f2d9d7;
+  background: #fff5f4;
+  color: #b45047;
 }
 
 .docs-column-row input:hover,
@@ -3745,8 +3799,6 @@ button:disabled {
   .sidebar-project > div:nth-child(2),
   .sidebar-project > button,
   .sidebar-scroll .nav-section-label,
-  .sidebar-link:not(.is-active),
-  .sidebar-link.is-active,
   .project-tree-heading,
   .tree-group,
   .sidebar-footer {

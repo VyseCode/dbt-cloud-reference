@@ -353,7 +353,7 @@ export async function createRun(input: {
   await requireProject();
   let command = input.command;
   let environmentKey = input.environmentKey;
-  let jobKey = input.jobKey ?? null;
+  const jobKey = input.jobKey ?? null;
   let requested = input.selectedNodes;
   if (jobKey) {
     const job = await Job.findOne({ key: jobKey, projectKey: PROJECT_KEY }).lean();

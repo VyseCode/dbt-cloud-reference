@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { apiRequest } from "@/lib/client";
 import type { ModelRecord, ModelTestRecord } from "@/lib/types";
 
@@ -32,17 +32,6 @@ export function ModelEditor({ model, models, tests, onSaved, onTestsChanged, onR
   const [testColumn, setTestColumn] = useState(model.columns[0]?.name ?? "");
   const [testConfig, setTestConfig] = useState("");
   const [addingTest, setAddingTest] = useState(false);
-
-  useEffect(() => {
-    setName(model.name);
-    setSqlText(model.sqlText);
-    setDescription(model.description);
-    setColumns(model.columns);
-    setTestColumn(model.columns[0]?.name ?? "");
-    setTab("code");
-    setError("");
-    setNotice("");
-  }, [model]);
 
   async function saveModel(payload: Record<string, unknown>, message: string) {
     setSaving(true);
@@ -282,20 +271,45 @@ export function ModelEditor({ model, models, tests, onSaved, onTestsChanged, onR
               disabled={!canEdit}
             />
           </label>
-          <div className="columns-heading"><span>Column</span><span>Type</span><span>Description</span></div>
+          <div className="columns-heading-row">
+            <div className="columns-heading"><span>Column</span><span>Type</span><span>Description</span><span /></div>
+            {canEdit && <button className="add-column-button" onClick={() => setColumns((current) => [
+              ...current,
+              { name: `new_column_${current.length + 1}`, dataType: "varchar", description: "" },
+            ])}>＋ Column</button>}
+          </div>
           <div className="docs-columns">
             {columns.map((column, index) => (
               <div className="docs-column-row" key={`${column.name}-${index}`}>
-                <code>{column.name}</code>
-                <span className="data-type">{column.dataType}</span>
                 <input
+                  className="docs-column-name"
+                  value={column.name}
+                  onChange={(event) => setColumns((current) => current.map((item, itemIndex) => itemIndex === index
+                    ? { ...item, name: event.target.value }
+                    : item))}
+                  aria-label={`Column name ${index + 1}`}
+                  disabled={!canEdit}
+                />
+                <input
+                  className="docs-column-type"
+                  value={column.dataType}
+                  onChange={(event) => setColumns((current) => current.map((item, itemIndex) => itemIndex === index
+                    ? { ...item, dataType: event.target.value }
+                    : item))}
+                  aria-label={`Column type ${index + 1}`}
+                  disabled={!canEdit}
+                />
+                <input
+                  className="docs-column-description"
                   value={column.description}
                   onChange={(event) => setColumns((current) => current.map((item, itemIndex) => itemIndex === index
                     ? { ...item, description: event.target.value }
                     : item))}
                   placeholder="Add a column description"
+                  aria-label={`Column description ${index + 1}`}
                   disabled={!canEdit}
                 />
+                {canEdit && <button className="icon-button remove-column-button" onClick={() => setColumns((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove column ${column.name}`}>×</button>}
               </div>
             ))}
             {!columns.length && <div className="empty-inline">No documented columns yet.</div>}

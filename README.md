@@ -27,3 +27,11 @@ npm run typecheck
 npm run build
 ```
 
+For the browser workflow smoke (Chrome and the app server must be running):
+
+```bash
+npm run test:smoke
+```
+
+Set `BASE_URL` to target a different local app URL. The smoke restores any edited SQL, documentation, and test state it uses.
+

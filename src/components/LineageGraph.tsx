@@ -38,6 +38,17 @@ type Props = {
 export function LineageGraph({ models, selectedKey, onSelect }: Props) {
   const [zoom, setZoom] = useState(1);
   const selected = models.find((model) => model.key === selectedKey);
+  const graphPositions = useMemo(() => {
+    const additionalPositions = new Map(
+      models
+        .filter((model) => !positions[model.key])
+        .map((model, index) => [model.key, { x: 786, y: 430 + index * 92 }] as const),
+    );
+    return new Map(models.map((model) => {
+      return [model.key, positions[model.key] ?? additionalPositions.get(model.key)!] as const;
+    }));
+  }, [models]);
+  const graphHeight = Math.max(420, ...Array.from(graphPositions.values(), (point) => point.y + 90));
   const highlighted = useMemo(() => {
     const active = new Set([selectedKey]);
     const byKey = new Map(models.map((model) => [model.key, model]));
@@ -65,8 +76,8 @@ export function LineageGraph({ models, selectedKey, onSelect }: Props) {
 
   const edges = models.flatMap((model) =>
     model.dependsOn.flatMap((dependency) => {
-      const from = positions[dependency];
-      const to = positions[model.key];
+      const from = graphPositions.get(dependency);
+      const to = graphPositions.get(model.key);
       if (!from || !to) return [];
       const x1 = from.x + 180;
       const y1 = from.y + 36;
@@ -95,10 +106,10 @@ export function LineageGraph({ models, selectedKey, onSelect }: Props) {
       <div className="graph-canvas">
         <svg
           className="graph-svg"
-          viewBox="0 0 1000 420"
+          viewBox={`0 0 1000 ${graphHeight}`}
           role="img"
           aria-label="Lineage graph from staging through intermediate models to marts"
-          style={{ transform: `scale(${zoom})`, transformOrigin: "top left" }}
+          style={{ height: graphHeight, transform: `scale(${zoom})`, transformOrigin: "top left" }}
         >
           <defs>
             <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
@@ -111,6 +122,7 @@ export function LineageGraph({ models, selectedKey, onSelect }: Props) {
           <text className="graph-lane-label" x="30" y="20">STAGING</text>
           <text className="graph-lane-label" x="284" y="150">INTERMEDIATE</text>
           <text className="graph-lane-label" x="538" y="52">MARTS</text>
+          {models.some((model) => model.group === "custom") && <text className="graph-lane-label" x="792" y="414">MY MODELS</text>}
           {edges.map((edge) => (
             <path
               key={edge.id}
@@ -119,8 +131,8 @@ export function LineageGraph({ models, selectedKey, onSelect }: Props) {
               markerEnd={edge.active ? "url(#arrow-active)" : "url(#arrow)"}
             />
           ))}
-          {models.filter((model) => positions[model.key]).map((model) => {
-            const point = positions[model.key];
+          {models.map((model) => {
+            const point = graphPositions.get(model.key)!;
             const isSelected = model.key === selectedKey;
             const isDimmed = selectedKey !== "" && !highlighted.has(model.key);
             return (
@@ -144,7 +156,6 @@ export function LineageGraph({ models, selectedKey, onSelect }: Props) {
                 <text className="graph-node-name" x="28" y="22">{model.name}</text>
                 <text className="graph-node-path" x="13" y="43">{model.filePath}</text>
                 <text className="graph-node-type" x="13" y="61">{model.materialization.toUpperCase()}</text>
-                <text className="graph-node-more" x="165" y="62">⋯</text>
               </g>
             );
           })}
